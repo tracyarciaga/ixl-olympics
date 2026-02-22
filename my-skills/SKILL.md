@@ -1,53 +1,32 @@
-# Skill: <skill-name>
+# My Skills Catalog
 
-## Purpose
-Describe exactly what this skill does and when to use it.
+These are project-local skills for building the CIEE app prototype and iterating toward a production-ready version.
 
-## Trigger
-Use this skill when:
-- The user explicitly asks for `<skill-name>` (or `$<skill-name>`).
-- The task matches: `<short description of matching tasks>`.
+## Available Skills
 
-Do not use this skill when:
-- `<boundary/exception 1>`
-- `<boundary/exception 2>`
+- `ciee-product-architect`
+  - Design product architecture, user journeys, and feature scope for Student + Parent experiences.
+  - File: `my-skills/ciee-product-architect/SKILL.md`
 
-## Inputs
-- Required:
-  - `<input 1>`
-  - `<input 2>`
-- Optional:
-  - `<optional input>`
+- `ciee-app-scaffolder`
+  - Scaffold or restructure the app foundation (files, modules, routes, state organization).
+  - File: `my-skills/ciee-app-scaffolder/SKILL.md`
 
-## Output
-- Primary output: `<what is produced>`
-- Secondary output: `<logs, notes, artifacts>`
+- `ciee-frontend-builder`
+  - Implement UI components and flows for AI Match, Citizen Pass, Community, and Parent controls.
+  - File: `my-skills/ciee-frontend-builder/SKILL.md`
 
-## Workflow
-1. Confirm scope and assumptions from the request.
-2. Gather only the minimum required files/context.
-3. Execute the core task steps.
-4. Validate results (tests/checks/lint as relevant).
-5. Summarize changes, risks, and next actions.
+- `ciee-ai-flow-integrator`
+  - Implement AI-oriented logic and workflow orchestration touchpoints (matching, nudges, workflow statuses).
+  - File: `my-skills/ciee-ai-flow-integrator/SKILL.md`
 
-## Rules
-- Keep edits minimal and focused.
-- Prefer deterministic commands.
-- Do not alter unrelated files.
-- If blocked (missing files/tools/permissions), state the blocker and continue with the best fallback.
+- `ciee-qa-ship-check`
+  - Validate behavior, UX consistency, responsiveness, and release-readiness checks.
+  - File: `my-skills/ciee-qa-ship-check/SKILL.md`
 
-## Commands (optional)
-Use concrete command patterns here if this skill is command-driven.
-
-```bash
-# Example placeholders
-rg --files
-rg "TODO|FIXME" .
-```
-
-## References (optional)
-- `path/to/reference.md`
-- `path/to/template.file`
-
-## Notes
-Add implementation details that should be followed every time this skill is used.
+## Recommended Usage Order
+1. `ciee-product-architect`
+2. `ciee-app-scaffolder`
+3. `ciee-frontend-builder`
+4. `ciee-ai-flow-integrator`
+5. `ciee-qa-ship-check`
