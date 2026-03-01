@@ -31,6 +31,7 @@ http://localhost:8000/student/
 Role-specific routes:
 - Student: `http://localhost:8000/student/`
 - Parent: `http://localhost:8000/parent/`
+- Admin: `http://localhost:8000/admin/`
 - Root (`/`) also defaults to Student view.
 
 Alternative:
@@ -57,8 +58,11 @@ src/
   state/
     app-state.js
   ui/
+    render-admin-shell.js
     render-shell.js
+  admin-main.js
 docs/
+  ciee-admin-console.md
   ciee-app-architecture.md
   qa-ship-check.md
 ```

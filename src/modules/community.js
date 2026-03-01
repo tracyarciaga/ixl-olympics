@@ -52,6 +52,42 @@ function renderCohortHero(state) {
   `;
 }
 
+function renderLifecycleControls(state) {
+  const modes = [
+    { id: "pretrip", label: "Pre-Trip" },
+    { id: "intrip", label: "In-Trip" },
+    { id: "alumni", label: "Alumni" },
+  ];
+
+  return `
+    <article class="section">
+      <div class="section-head">
+        <h2>Community Mode</h2>
+      </div>
+      <div class="action-row">
+        ${modes
+          .map(
+            (mode) => `
+              <button
+                type="button"
+                data-community-mode="${mode.id}"
+                ${state.community.mode === mode.id ? "disabled" : ""}
+              >
+                ${mode.label}
+              </button>
+            `,
+          )
+          .join("")}
+      </div>
+      <div class="action-row mt-2">
+        <button type="button" data-community-privacy="cohort" ${state.community.privacy === "cohort" ? "disabled" : ""}>Cohort-visible posts</button>
+        <button type="button" data-community-privacy="private" ${state.community.privacy === "private" ? "disabled" : ""}>Private posts</button>
+        <button type="button" id="sendTravelCheckinBtn" ${state.community.mode !== "intrip" ? "disabled" : ""}>Send Travel Check-In</button>
+      </div>
+    </article>
+  `;
+}
+
 function renderActivityFeed(state) {
   const rows = state.community.feed
     .map(
@@ -185,6 +221,7 @@ export function renderCommunityModule(state) {
     return `
       <section class="community-module">
         ${renderCohortHero(state)}
+        ${renderLifecycleControls(state)}
         ${renderEmptyState(state)}
         ${renderParentCommunityCard(state)}
       </section>
@@ -196,6 +233,7 @@ export function renderCommunityModule(state) {
       ${renderCohortHero(state)}
       <section class="community-layout">
         <div class="community-primary">
+          ${renderLifecycleControls(state)}
           ${renderActivityFeed(state)}
           ${renderChannelList(state)}
         </div>

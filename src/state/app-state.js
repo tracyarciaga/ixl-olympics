@@ -8,6 +8,58 @@ export const lifecycle = [
 ];
 
 export const appState = {
+  persona: {
+    active: "maya",
+    maya: {
+      id: "maya",
+      name: "Maya",
+      email: "maya.student@ciee.org",
+      grade: "9th Grade",
+      decisionHorizonMonths: 24,
+      targetProgram: "Future-Ready STEM · Toulouse, France",
+      ixlDiagnostics: {
+        math: 82,
+        spanish: 76,
+      },
+      travelReadinessScore: 0,
+      prepModulesCompleted: 1,
+      prepModulesTotal: 6,
+      roadmap: "Run AI-Career Matcher to generate your 24-month roadmap.",
+      pushMessage: "No roadmap notification sent yet.",
+      diaries: [
+        {
+          id: "dy-1",
+          student: "Nina, 2025 Toulouse",
+          text: "I thought I wanted engineering, but the robotics lab helped me decide for real.",
+        },
+        {
+          id: "dy-2",
+          student: "Kai, 2025 Toulouse",
+          text: "Living with a host family made my confidence in Spanish jump in 2 weeks.",
+        },
+        {
+          id: "dy-3",
+          student: "Sasha, 2025 Toulouse",
+          text: "Unfiltered truth: week 1 was hard, but by week 3 I felt fully independent.",
+        },
+      ],
+    },
+    leo: {
+      id: "leo",
+      name: "Leo",
+      email: "leo.alumni@ciee.org",
+      grade: "College Freshman",
+      badges: [
+        { id: "ob3-global-collab", title: "OB3 Global Collaborator", shared: false },
+        { id: "ob3-cross-cultural", title: "OB3 Cross-Cultural Fluency", shared: false },
+        { id: "ob3-leadership", title: "OB3 Leadership in Action", shared: false },
+      ],
+      networkAccess: "Locked",
+      mentorRole: "None",
+      internshipsTracked: 2,
+      creditTransferStatus: "In Progress",
+    },
+  },
   role: "student",
   menu: {
     student: "dashboard",
@@ -67,9 +119,66 @@ export const appState = {
     gamblingBlocked: true,
     safetyAlerts: true,
   },
+  application: {
+    status: "Draft",
+    nextAction: "Complete required checklist items",
+    checklist: [
+      {
+        id: "passport",
+        label: "Upload passport",
+        required: true,
+        completed: false,
+        owner: "student",
+      },
+      {
+        id: "transcript",
+        label: "Upload transcript",
+        required: true,
+        completed: false,
+        owner: "student",
+      },
+      {
+        id: "emergency-contact",
+        label: "Add emergency contact",
+        required: true,
+        completed: false,
+        owner: "student",
+      },
+      {
+        id: "orientation",
+        label: "Complete orientation",
+        required: true,
+        completed: false,
+        owner: "student",
+      },
+      {
+        id: "travel-consent",
+        label: "Parent travel consent",
+        required: true,
+        completed: false,
+        owner: "parent",
+      },
+    ],
+    timeline: [
+      { id: "app-created", label: "Application created", at: "2026-02-20", status: "done" },
+      { id: "docs-review", label: "Documents review", at: "Pending", status: "pending" },
+      { id: "decision", label: "Admission decision", at: "Pending", status: "pending" },
+    ],
+    history: ["Application profile created."],
+  },
+  travel: {
+    itineraryStatus: "Pre-departure planning",
+    lastCheckInAt: null,
+    nextCheckInDue: "2026-06-14",
+    missedCheckIns: 0,
+    safetyLevel: "Normal",
+    emergencyContact: "CIEE Emergency Desk (+1) 800-407-8839",
+  },
   community: {
     joinedCohort: false,
     joinedParentCommunity: false,
+    mode: "pretrip",
+    privacy: "cohort",
     cohort: {
       name: "Barcelona Cohort",
       membersCount: 24,
@@ -132,6 +241,54 @@ export const appState = {
     docs: "Pending passport upload",
     nudge: "No outreach required",
     advisor: "Healthy funnel progress",
+  },
+  ops: {
+    queue: [
+      {
+        id: "risk-1",
+        student: "John Doe",
+        severity: "medium",
+        reason: "Profile complete but missing required docs",
+        slaMinutes: 180,
+        status: "open",
+      },
+      {
+        id: "risk-2",
+        student: "Mia Chen",
+        severity: "high",
+        reason: "Payment stalled for 5 days after program selection",
+        slaMinutes: 60,
+        status: "open",
+      },
+    ],
+    workflowEvents: [
+      { id: "wf-1", job: "doc-reminder", state: "completed", at: "2026-02-28 10:15" },
+      { id: "wf-2", job: "parent-approval-reminder", state: "queued", at: "2026-03-01 09:00" },
+    ],
+  },
+  analytics: {
+    events: [],
+  },
+  parentProfile: {
+    name: "David Chen",
+    email: "david.parent@ciee.org",
+    zipCode: "10011",
+    parentAmbassadors: [],
+    impactProspectus:
+      "No impact prospectus sent yet. Pay application fee or deposit to unlock verified outcome data.",
+    weeklySnapshotScheduled: false,
+    roi: {
+      preDeparture: 62,
+      postReturn: 88,
+      outcomeNote: "Projected +26 point language growth with structured immersion.",
+    },
+    safety: {
+      city: "Toulouse, France",
+      coordinates: "43.6047, 1.4442",
+      status: "Monitoring",
+      supportContact: "24/7 On-Site Support: +33 5 61 00 24 24",
+      lastUpdated: "Awaiting in-program check-in",
+    },
   },
   parentBridge: {
     invited: false,

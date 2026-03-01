@@ -7,10 +7,15 @@ import { renderAIBotModule } from "../modules/ai-bot.js";
 import { renderParentModule } from "../modules/parent.js";
 import { renderStudyPlannerModule } from "../modules/study-planner.js";
 import { renderParentJourneyModule } from "../modules/parent-journey.js";
+import { renderApplicationModule } from "../modules/application.js";
 
 const renderWalletModule = walletModule.renderWalletModule || (() => "");
 const renderCitizenPassSummaryCard =
   walletModule.renderCitizenPassSummaryCard || (() => "");
+
+function getActivePersona(state) {
+  return state.persona[state.persona.active];
+}
 
 function getMenuConfig(role) {
   if (role === "parent") {
@@ -32,6 +37,15 @@ function getMenuConfig(role) {
 }
 
 function getNextAction(state) {
+  if (state.persona.active === "leo" && state.persona.leo.networkAccess !== "Unlocked") {
+    return {
+      title: "Unlock Global Professional Network",
+      detail: "Share an OB3 badge to activate alumni network access.",
+      action: "Open Dashboard",
+      menu: "dashboard",
+    };
+  }
+
   if (!state.study.plan.generated) {
     return {
       title: "Generate your study plan",
@@ -57,6 +71,16 @@ function getNextAction(state) {
       detail: "Add funds and prepare for parent approval to avoid application delay.",
       action: "Open Citizen Pass",
       menu: "citizen-pass",
+    };
+  }
+
+  if (state.application.status === "Draft") {
+    return {
+      title: "Complete your application checklist",
+      detail: "Finish required steps before final submission.",
+      action: "Open Application",
+      menu: "journey",
+      journeyTab: "apply",
     };
   }
 
@@ -93,6 +117,29 @@ function getRoadmapStepIndex(state) {
 }
 
 function getRecommendedTasks(state) {
+  if (state.persona.active === "leo") {
+    return [
+      {
+        title: "Share your OB3 badge",
+        detail: "Publish one badge to LinkedIn to strengthen resume currency.",
+        cta: "Open Dashboard",
+        menu: "dashboard",
+      },
+      {
+        title: "Join alumni mentoring",
+        detail: "Pick Student Mentor or Social Parent role in your network card.",
+        cta: "Open Dashboard",
+        menu: "dashboard",
+      },
+      {
+        title: "Support current cohort",
+        detail: "Post advice in the community and help pre-trip students.",
+        cta: "Open Community",
+        menu: "community",
+      },
+    ];
+  }
+
   const tasks = [];
 
   if (!state.study.plan.generated) {
@@ -111,6 +158,16 @@ function getRecommendedTasks(state) {
       cta: "Review Programs",
       menu: "journey",
       journeyTab: "match",
+    });
+  }
+
+  if (state.application.status === "Draft") {
+    tasks.push({
+      title: "Complete application checklist",
+      detail: "Finish docs and submit once every required item is complete.",
+      cta: "Open Application",
+      menu: "journey",
+      journeyTab: "apply",
     });
   }
 
@@ -149,6 +206,7 @@ function renderAbroadJourneyStepper(state) {
 }
 
 function renderStudentProfile(state) {
+  const persona = getActivePersona(state);
   return `
     <section class="section">
       <div class="section-head">
@@ -157,7 +215,9 @@ function renderStudentProfile(state) {
       <div class="profile-grid">
         <article class="profile-card">
           <h3>Student Snapshot</h3>
-          <p class="small"><strong>Name:</strong> John Doe</p>
+          <p class="small"><strong>Name:</strong> ${persona.name}</p>
+          <p class="small"><strong>Persona:</strong> ${state.persona.active === "maya" ? "Maya (Early Planner)" : "Leo (Alumni)"}</p>
+          <p class="small"><strong>Stage:</strong> ${persona.grade}</p>
           <p class="small"><strong>Program interest:</strong> ${state.profile.career}</p>
           <p class="small"><strong>Budget range:</strong> ${state.profile.budget}</p>
           <p class="small"><strong>Travel style:</strong> ${state.profile.style}</p>
@@ -173,13 +233,146 @@ function renderStudentProfile(state) {
   `;
 }
 
+function renderMayaDashboard(state, selectedProgram, taskCards, heroAction) {
+  const maya = state.persona.maya;
+  const prepProgress = Math.round((maya.prepModulesCompleted / maya.prepModulesTotal) * 100);
+  const matchProgram = selectedProgram ? selectedProgram.title : maya.targetProgram;
+  const matchFit = selectedProgram ? selectedProgram.fit : 93;
+
+  return `
+    <section class="student-hero section">
+      <p class="kicker mb-1">Maya Dashboard</p>
+      <h2 class="hero-title">Future confidence starts now. Build toward Toulouse over the next ${maya.decisionHorizonMonths} months.</h2>
+      <p class="small mb-2">${heroAction.detail}</p>
+    </section>
+
+    <section class="section persona-bento-grid">
+      <article class="bento-card future-self-card">
+        <div class="section-head">
+          <h2>Future Self</h2>
+        </div>
+        <p class="small mb-1">IXL prep modules: ${maya.prepModulesCompleted}/${maya.prepModulesTotal}</p>
+        <div class="progress mb-2" role="progressbar" aria-label="Future Self progress" aria-valuenow="${prepProgress}" aria-valuemin="0" aria-valuemax="100">
+          <div class="progress-bar" style="width:${prepProgress}%"></div>
+        </div>
+        <p class="small mb-2"><strong>Travel Readiness Score:</strong> ${maya.travelReadinessScore || "--"}</p>
+        <button id="completePrepModuleBtn">Complete Prep Module</button>
+      </article>
+
+      <article class="bento-card neon-match-card">
+        <p class="small mb-1">Top Match</p>
+        <h3>${matchProgram}</h3>
+        <p class="small mb-2">${matchFit}% fit · Neon match pulse active</p>
+        <div class="action-row">
+          <button class="primary" data-menu="journey" data-open-journey-tab="match">Open AI Match</button>
+          <button id="runIntentEngineBtn">Run Intent Engine</button>
+        </div>
+      </article>
+
+      <article class="bento-card diary-feed-card">
+        <div class="section-head">
+          <h2>Unfiltered Student Diaries</h2>
+        </div>
+        <div class="diary-scroll">
+          ${maya.diaries
+            .map(
+              (entry) => `
+                <div class="diary-item">
+                  <strong>${entry.student}</strong>
+                  <p class="small mb-0">${entry.text}</p>
+                </div>
+              `,
+            )
+            .join("")}
+        </div>
+      </article>
+    </section>
+
+    <section class="section">
+      <div class="section-head">
+        <h2>Intent Engine</h2>
+      </div>
+      <p class="small"><strong>Roadmap:</strong> ${maya.roadmap}</p>
+      <p class="small"><strong>Latest push:</strong> ${maya.pushMessage}</p>
+      <p class="small"><strong>Auto-enroll:</strong> ${state.community.channels.includes("Toulouse Prep") ? "Toulouse Prep joined" : "Pending"}</p>
+      <button class="primary" data-menu="community">Open Toulouse Prep Community</button>
+    </section>
+
+    <section class="section">
+      <div class="section-head">
+        <h2>Recommended Next Actions</h2>
+      </div>
+      <div class="task-grid">${taskCards}</div>
+    </section>
+  `;
+}
+
+function renderLeoDashboard(state, taskCards, heroAction) {
+  const leo = state.persona.leo;
+  return `
+    <section class="student-hero section">
+      <p class="kicker mb-1">Leo Alumni Dashboard</p>
+      <h2 class="hero-title">Keep the CIEE flywheel alive with internship momentum, badges, and mentoring.</h2>
+      <p class="small mb-2">${heroAction.detail}</p>
+    </section>
+
+    <section class="section persona-bento-grid leo-grid">
+      <article class="bento-card career-vault-card">
+        <div class="section-head">
+          <h2>Career Vault</h2>
+        </div>
+        <p class="small mb-2"><strong>Credit transfer:</strong> ${leo.creditTransferStatus}</p>
+        <ul class="planner-list">
+          ${leo.badges
+            .map(
+              (badge) => `
+                <li class="planner-item">
+                  <div>
+                    <strong>${badge.title}</strong>
+                    <p class="small mb-0">${badge.shared ? "Shared to LinkedIn" : "Ready to publish"}</p>
+                  </div>
+                  <button data-share-badge="${badge.id}" ${badge.shared ? "disabled" : ""}>Share to LinkedIn</button>
+                </li>
+              `,
+            )
+            .join("")}
+        </ul>
+      </article>
+
+      <article class="bento-card network-card">
+        <div class="section-head">
+          <h2>Global Professional Network</h2>
+        </div>
+        <p class="small mb-1"><strong>Access:</strong> ${leo.networkAccess}</p>
+        <p class="small mb-2"><strong>Internships tracked:</strong> ${leo.internshipsTracked}</p>
+        <div class="action-row">
+          <button data-network-action="student-mentor" ${leo.mentorRole === "Student Mentor" ? "disabled" : ""}>Become Student Mentor</button>
+          <button data-network-action="social-parent" ${leo.mentorRole === "Social Parent" ? "disabled" : ""}>Become Social Parent</button>
+        </div>
+        <p class="small mt-2"><strong>Current role:</strong> ${leo.mentorRole}</p>
+      </article>
+
+      <article class="bento-card alumni-loop-card">
+        <div class="section-head">
+          <h2>Alumni Loop</h2>
+        </div>
+        <p class="small">Your badge activity keeps you in CIEE's lifelong funnel and boosts mentor visibility.</p>
+        <button class="primary" data-menu="community">Open Alumni Community</button>
+      </article>
+    </section>
+
+    <section class="section">
+      <div class="section-head">
+        <h2>Recommended Next Actions</h2>
+      </div>
+      <div class="task-grid">${taskCards}</div>
+    </section>
+  `;
+}
+
 function renderStudentDashboard(state) {
-  const commitmentCount = state.study.commitments.length;
-  const shortfall = Math.max(state.wallet.tripCost - state.wallet.balance, 0).toFixed(2);
-  const readinessPercent = getReadinessPercent(state);
   const tasks = getRecommendedTasks(state);
   const heroAction = getNextAction(state);
-  const latestBotMessage = [...state.aiBot.messages].reverse().find((msg) => msg.sender === "bot");
   const selectedProgram =
     state.match.selectedIndex !== null
       ? state.match.results[state.match.selectedIndex]
@@ -197,69 +390,17 @@ function renderStudentDashboard(state) {
     )
     .join("");
 
-  return `
-    <section class="student-hero section">
-      <p class="kicker mb-1">Student Dashboard</p>
-      <h2 class="hero-title">Welcome back, John. You're ${readinessPercent}% ready to study abroad.</h2>
-      <p class="small mb-2">${heroAction.detail}</p>
-      <div class="hero-progress">
-        <div class="hero-progress-meta">
-          <span>Readiness</span>
-          <strong>${readinessPercent}%</strong>
-        </div>
-        <div class="progress" role="progressbar" aria-label="Readiness progress" aria-valuenow="${readinessPercent}" aria-valuemin="0" aria-valuemax="100">
-          <div class="progress-bar" style="width:${readinessPercent}%"></div>
-        </div>
-      </div>
-      <button class="primary hero-cta" data-menu="${heroAction.menu}" ${heroAction.journeyTab ? `data-open-journey-tab="${heroAction.journeyTab}"` : ""}>Continue My Study Plan</button>
-    </section>
+  if (state.persona.active === "leo") {
+    return renderLeoDashboard(state, taskCards, heroAction);
+  }
 
-    <section class="section">
-      <div class="section-head">
-        <h2>Recommended Next Actions</h2>
-      </div>
-      <div class="task-grid">${taskCards}</div>
-    </section>
-
-    <section class="dashboard-three-col">
-      <article class="section program-summary-card">
-        <div class="section-head">
-          <h2>My Program</h2>
-        </div>
-        <h3>${selectedProgram ? selectedProgram.title : "Barcelona Summer Innovation"}</h3>
-        <p class="small"><strong>Location:</strong> ${selectedProgram ? selectedProgram.location : "Barcelona, Spain"}</p>
-        <p class="small"><strong>Status:</strong> ${selectedProgram ? "Selected" : "Shortlisted"}</p>
-        <p class="small"><strong>Budget remaining:</strong> $${shortfall}</p>
-        <p class="small"><strong>Study commitments:</strong> ${commitmentCount}</p>
-        <button data-menu="journey" data-open-journey-tab="match">View My Program</button>
-      </article>
-
-      ${renderCitizenPassSummaryCard(state)}
-
-      <article class="section ai-inline-card">
-        <div class="section-head">
-          <h2>CiCi</h2>
-        </div>
-        <p class="small">Ask CiCi (Your CIEE Companion).</p>
-        <p class="small">${latestBotMessage ? latestBotMessage.text : "I can help with deadlines, budget, and next steps."}</p>
-        <form id="aiBotForm" class="chat-form">
-          <input
-            id="aiBotInput"
-            type="text"
-            placeholder="Ask CiCi (Your CIEE Companion)"
-            maxlength="220"
-            required
-          />
-          <button type="submit" class="primary">Ask</button>
-        </form>
-      </article>
-    </section>
-  `;
+  return renderMayaDashboard(state, selectedProgram, taskCards, heroAction);
 }
 
 function renderStudentJourneyWorkspace(state) {
   const tabConfig = [
     { id: "match", label: "AI Match" },
+    { id: "apply", label: "Apply" },
     { id: "ai-bot", label: "CiCi" },
     { id: "status", label: "Application Status" },
   ];
@@ -273,6 +414,7 @@ function renderStudentJourneyWorkspace(state) {
 
   const contentMap = {
     match: renderMatchModule(state),
+    apply: renderApplicationModule(state),
     "ai-bot": renderAIBotModule(state.aiBot.messages),
     status: renderOpsModule(state),
   };
@@ -401,13 +543,21 @@ export function renderApp(state) {
                 </button>
                 <h2 class="mb-0">${state.role === "student" ? "Student Workspace" : "Parent Workspace"}</h2>
                 <p class="small mb-0">Current stage: ${lifecycle[state.stageIndex]} · Progress: ${progressPercent}%</p>
+                ${
+                  state.role === "student"
+                    ? `<div class="action-row mt-2">
+                        <button data-persona-switch="maya" ${state.persona.active === "maya" ? "disabled" : ""}>Maya View</button>
+                        <button data-persona-switch="leo" ${state.persona.active === "leo" ? "disabled" : ""}>Leo View</button>
+                      </div>`
+                    : ""
+                }
               </div>
               <div class="d-flex align-items-center gap-2">
                 <div class="profile-pill">
                   <span class="avatar-dot"><span class="profile-user-icon" aria-hidden="true">👤</span></span>
                   <div>
-                    <strong>John Doe</strong>
-                    <p class="mb-0 small">${state.role === "student" ? "john.doe@ciee.org" : "parent.portal@ciee.org"}</p>
+                    <strong>${state.role === "student" ? getActivePersona(state).name : state.parentProfile.name}</strong>
+                    <p class="mb-0 small">${state.role === "student" ? getActivePersona(state).email : state.parentProfile.email}</p>
                   </div>
                 </div>
               </div>

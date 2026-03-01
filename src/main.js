@@ -1,4 +1,4 @@
-import { appState, lifecycle } from "./state/app-state.js";
+import { appState } from "./state/app-state.js";
 import { renderApp } from "./ui/render-shell.js";
 import { generateAdvisorReply } from "./modules/ai-bot.js";
 import { rankPrograms } from "./modules/match-engine.js";
@@ -39,7 +39,7 @@ function ensureMenuForRole() {
   }
 
   if (appState.role === "student") {
-    const validJourneyTabs = ["match", "ai-bot", "status"];
+    const validJourneyTabs = ["match", "apply", "ai-bot", "status"];
     if (!validJourneyTabs.includes(appState.journeyTab)) {
       appState.journeyTab = "match";
     }
@@ -86,6 +86,134 @@ function isValidExpiry(value) {
   return true;
 }
 
+function recordEvent(type, detail) {
+  appState.analytics.events.push({
+    id: `evt-${Date.now()}`,
+    type,
+    detail,
+    at: new Date().toISOString(),
+  });
+}
+
+function addWorkflowEvent(job, state) {
+  appState.ops.workflowEvents.push({
+    id: `wf-${Date.now()}`,
+    job,
+    state,
+    at: new Date().toLocaleString(),
+  });
+}
+
+function getActiveStudentName() {
+  return appState.persona[appState.persona.active]?.name || "Student";
+}
+
+function updateLifecycleStage() {
+  if (appState.persona.active === "leo") {
+    appState.stageIndex = 5;
+    return;
+  }
+
+  if (appState.community.mode === "alumni") {
+    appState.stageIndex = 5;
+    return;
+  }
+
+  if (appState.application.status === "Accepted" || appState.travel.lastCheckInAt) {
+    appState.stageIndex = 4;
+    return;
+  }
+
+  if (appState.application.status === "Submitted" || appState.application.status === "In Review") {
+    appState.stageIndex = 3;
+    return;
+  }
+
+  if (appState.match.selectedIndex !== null) {
+    appState.stageIndex = 2;
+    return;
+  }
+
+  if (appState.match.lastRun) {
+    appState.stageIndex = 1;
+    return;
+  }
+
+  appState.stageIndex = 0;
+}
+
+function updateApplicationState() {
+  const requiredItems = appState.application.checklist.filter((item) => item.required);
+  const completeRequired = requiredItems.filter((item) => item.completed).length;
+
+  if (appState.application.status === "Draft" && completeRequired < requiredItems.length) {
+    appState.application.nextAction = "Complete required checklist items";
+  } else if (appState.application.status === "Draft") {
+    appState.application.nextAction = "Submit application for review";
+  } else if (appState.application.status === "Submitted") {
+    appState.application.nextAction = "Awaiting admissions review";
+  } else if (appState.application.status === "In Review") {
+    appState.application.nextAction = "Review in progress by CIEE team";
+  } else {
+    appState.application.nextAction = "Prepare for travel and check-ins";
+  }
+}
+
+function calculateMayaReadinessScore() {
+  const maya = appState.persona.maya;
+  const prepRatio = maya.prepModulesTotal === 0 ? 0 : maya.prepModulesCompleted / maya.prepModulesTotal;
+  return Math.round(
+    maya.ixlDiagnostics.math * 0.45 + maya.ixlDiagnostics.spanish * 0.35 + prepRatio * 100 * 0.2,
+  );
+}
+
+function runIntentEngine(reason) {
+  const maya = appState.persona.maya;
+  maya.travelReadinessScore = calculateMayaReadinessScore();
+  maya.roadmap =
+    `Month 1-6: Academic prep sprints from IXL diagnostics. Month 7-14: language immersion + project portfolio. ` +
+    `Month 15-20: leadership and mentor shadowing. Month 21-24: pre-departure execution for ${maya.targetProgram}.`;
+  maya.pushMessage =
+    `Intent Engine push: ${maya.name}, your 24-month Toulouse roadmap is live. Current readiness: ${maya.travelReadinessScore}.`;
+
+  if (!appState.community.channels.includes("Toulouse Prep")) {
+    appState.community.channels = ["Toulouse Prep", ...appState.community.channels];
+  }
+  appState.community.joinedCohort = true;
+  appState.community.mode = "pretrip";
+  appState.community.feed = [
+    {
+      id: `fd-${Date.now()}`,
+      type: "milestone",
+      text: `${maya.name} auto-enrolled in Toulouse Prep community (${reason}).`,
+      time: "just now",
+    },
+    ...appState.community.feed,
+  ];
+
+  addWorkflowEvent("ixl-readiness-pull", "completed");
+  addWorkflowEvent("gpt-roadmap-generation", "completed");
+  addWorkflowEvent("push-roadmap-notification", "completed");
+  addWorkflowEvent("toulouse-prep-enrollment", "completed");
+  recordEvent("intent_engine_completed", reason);
+}
+
+function runTrustBuilder(reason) {
+  appState.parentProfile.parentAmbassadors = [
+    { id: "pa-1", name: "Ana Rodriguez", neighborhood: "Chelsea" },
+    { id: "pa-2", name: "Michael Turner", neighborhood: "Greenwich Village" },
+    { id: "pa-3", name: "Priya Desai", neighborhood: "Flatiron" },
+  ];
+  appState.parentProfile.impactProspectus =
+    "Impact Prospectus: Navigators program cohort shows 100% college attendance and strong first-year persistence.";
+  appState.parentProfile.weeklySnapshotScheduled = true;
+
+  addWorkflowEvent("parent-ambassador-match", "completed");
+  addWorkflowEvent("impact-prospectus-delivery", "completed");
+  addWorkflowEvent("weekly-snapshot-scheduler", "scheduled");
+  recordEvent("trust_builder_completed", reason);
+}
+
 function runMatchLoadingSequence() {
   if (matchLoadingTimer) clearTimeout(matchLoadingTimer);
 
@@ -116,8 +244,11 @@ function runMatchLoadingSequence() {
         appState.match.loading.active = false;
         appState.match.loading.cancelled = false;
         appState.metrics.matchConfidence = `${confidence}%`;
-        appState.workflow.docs = "Passport requested via automated workflow";
-        appState.stageIndex = 1;
+        addWorkflowEvent("match-score", "completed");
+        recordEvent("match_run", `Generated ${ranked.length} ranked options`);
+        if (appState.persona.active === "maya") {
+          runIntentEngine("AI-Career Matcher completion");
+        }
         appState.match.compareIds = appState.match.compareIds.filter((id) =>
           ranked.some((program) => program.id === id),
         );
@@ -149,18 +280,23 @@ function updateRiskAndWorkflow() {
     appState.metrics.risk = "High";
     appState.workflow.nudge = "Quiz incomplete reminder queued";
     appState.workflow.advisor = "Advisor follow-up recommended";
+    appState.workflow.docs = "Profile incomplete";
     return;
   }
 
-  if (!appState.study.plan.generated) {
+  const requiredItems = appState.application.checklist.filter((item) => item.required);
+  const completeRequired = requiredItems.filter((item) => item.completed).length;
+  if (completeRequired < requiredItems.length) {
     appState.metrics.risk = "Medium";
-    appState.workflow.nudge = "Generate your weekly study schedule to improve readiness";
-    appState.workflow.advisor = "Match completed; schedule not yet generated";
+    appState.workflow.docs = `${completeRequired}/${requiredItems.length} required items complete`;
+    appState.workflow.nudge = "Checklist completion reminder queued";
+    appState.workflow.advisor = "Monitor document completion";
     return;
   }
 
   if (appState.wallet.pendingApproval) {
     appState.metrics.risk = "Medium";
+    appState.workflow.docs = "Funding completed; awaiting parent approval";
     appState.workflow.nudge = "Parent approval reminder sent";
     appState.workflow.advisor = "Awaiting parent action";
     return;
@@ -175,6 +311,7 @@ function updateRiskAndWorkflow() {
   }
 
   appState.metrics.risk = "Low";
+  appState.workflow.docs = "Application in progress";
   appState.workflow.nudge = "No outreach required";
   appState.workflow.advisor = "Healthy funnel progress";
 }
@@ -248,16 +385,10 @@ function mount() {
   syncRoleFromPath();
   ensureMenuForRole();
   refreshDerivedState();
+  updateApplicationState();
   updateRiskAndWorkflow();
+  updateLifecycleStage();
   root.innerHTML = renderApp(appState);
-
-  const nextStageButton = root.querySelector("#nextStageBtn");
-  if (nextStageButton) {
-    nextStageButton.addEventListener("click", () => {
-      appState.stageIndex = (appState.stageIndex + 1) % lifecycle.length;
-      mount();
-    });
-  }
 
   root.querySelectorAll("[data-menu]").forEach((button) => {
     button.addEventListener("click", () => {
@@ -281,6 +412,22 @@ function mount() {
     button.addEventListener("click", () => {
       appState.journeyTab = button.dataset.journeyTab;
       appState.ui.mobileMenuOpen = false;
+      mount();
+    });
+  });
+
+  root.querySelectorAll("[data-persona-switch]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const persona = button.dataset.personaSwitch;
+      if (!persona || !appState.persona[persona]) return;
+      appState.persona.active = persona;
+      if (persona === "leo") {
+        appState.community.mode = "alumni";
+      } else if (appState.community.mode === "alumni") {
+        appState.community.mode = "pretrip";
+      }
+      appState.menu.student = "dashboard";
+      recordEvent("persona_switched", persona);
       mount();
     });
   });
@@ -400,7 +547,7 @@ function mount() {
       }
 
       appState.study.plan = generateStudyPlan(committedItems, appState.study.preferences);
-      appState.stageIndex = Math.max(appState.stageIndex, 1);
+      recordEvent("study_plan_generated", "Weekly schedule generated");
       appState.aiBot.messages.push({
         sender: "bot",
         text: "Weekly schedule generated. You can now move tasks across days and keep momentum.",
@@ -520,30 +667,12 @@ function mount() {
     });
   }
 
-  const topUpButton = root.querySelector("#topUpBtn");
-  if (topUpButton) {
-    topUpButton.addEventListener("click", () => {
-      appState.wallet.balance += 200;
-      appState.wallet.fundingSources.student += 200;
-      mount();
-    });
-  }
-
-  const referralButton = root.querySelector("#referralBtn");
-  if (referralButton) {
-    referralButton.addEventListener("click", () => {
-      appState.wallet.balance += 70;
-      appState.wallet.referralEarned += 70;
-      appState.wallet.fundingSources.referral += 70;
-      mount();
-    });
-  }
-
   const cpAddFundsButton = root.querySelector("#cpAddFundsBtn");
   if (cpAddFundsButton) {
     cpAddFundsButton.addEventListener("click", () => {
       appState.wallet.balance += 200;
       appState.wallet.fundingSources.student += 200;
+      recordEvent("wallet_funded", "Added $200 student contribution");
       mount();
     });
   }
@@ -665,6 +794,8 @@ function mount() {
             ? `Stripe mock payment of $${amount.toFixed(2)} approved (card ending ${cardDigits.slice(-4)}). Study Abroad Fund updated.`
             : `Payment of $${amount.toFixed(2)} received via ${method}. Study Abroad Fund updated.`,
       });
+      recordEvent("payment_added", `Added ${amount.toFixed(2)} by ${source}`);
+      runTrustBuilder("application fee or deposit paid");
       mount();
     });
   }
@@ -675,6 +806,7 @@ function mount() {
       appState.wallet.balance += 70;
       appState.wallet.referralEarned += 70;
       appState.wallet.fundingSources.referral += 70;
+      recordEvent("referral_credit", "Referral boost +$70");
       mount();
     });
   }
@@ -685,6 +817,7 @@ function mount() {
       appState.wallet.balance += 70;
       appState.wallet.referralEarned += 70;
       appState.wallet.fundingSources.referral += 70;
+      recordEvent("referral_credit", "Referral boost +$70");
       mount();
     });
   }
@@ -695,6 +828,7 @@ function mount() {
       appState.wallet.parentSupport.requested = true;
       appState.wallet.parentSupport.status = "Requested";
       appState.wallet.parentSupport.lastRequestedAt = new Date().toISOString();
+      addWorkflowEvent("parent-support-request", "queued");
       appState.aiBot.messages.push({
         sender: "bot",
         text: "Parent support request sent. You can now coordinate funding approvals together.",
@@ -709,6 +843,7 @@ function mount() {
       appState.wallet.parentSupport.requested = true;
       appState.wallet.parentSupport.status = "Requested";
       appState.wallet.parentSupport.lastRequestedAt = new Date().toISOString();
+      addWorkflowEvent("parent-support-request", "queued");
       appState.aiBot.messages.push({
         sender: "bot",
         text: "Parent support request sent. You can now coordinate funding approvals together.",
@@ -779,55 +914,8 @@ function mount() {
       appState.wallet.paymentStatus = "Pending Parent Approval";
       appState.wallet.pendingApproval = true;
       appState.wallet.parentApproved = false;
-      appState.stageIndex = 3;
-      mount();
-    });
-  }
-
-  const applyPayButton = root.querySelector("#applyPayBtn");
-  if (applyPayButton) {
-    applyPayButton.addEventListener("click", () => {
-      if (!appState.match.lastRun) {
-        appState.aiBot.messages.push({
-          sender: "bot",
-          text: "Run AI Match first so I can recommend the best-fit program before payment.",
-        });
-        mount();
-        return;
-      }
-
-      if (appState.match.selectedIndex === null) {
-        appState.aiBot.messages.push({
-          sender: "bot",
-          text: "Select a recommended program first, then continue to payment.",
-        });
-        mount();
-        return;
-      }
-
-      if (appState.wallet.pendingApproval || appState.wallet.paymentStatus === "Completed") {
-        appState.aiBot.messages.push({
-          sender: "bot",
-          text: "Payment is already in progress or completed.",
-        });
-        mount();
-        return;
-      }
-
-      if (appState.wallet.balance < appState.wallet.tripCost) {
-        const shortfall = appState.wallet.tripCost - appState.wallet.balance;
-        appState.aiBot.messages.push({
-          sender: "bot",
-          text: `You still need $${shortfall.toFixed(2)} in Citizen Pass before applying.`,
-        });
-        mount();
-        return;
-      }
-
-      appState.wallet.paymentStatus = "Pending Parent Approval";
-      appState.wallet.pendingApproval = true;
-      appState.wallet.parentApproved = false;
-      appState.stageIndex = 3;
+      addWorkflowEvent("parent-approval-reminder", "queued");
+      recordEvent("enrollment_submitted", "Enrollment sent to parent approval");
       mount();
     });
   }
@@ -841,6 +929,157 @@ function mount() {
         sender: "bot",
         text: "Aspiration summary shared. Parent View now includes your study readiness and recommended pathway.",
       });
+      recordEvent("aspiration_shared", "Student shared aspiration with parent");
+      mount();
+    });
+  }
+
+  const completePrepModuleButton = root.querySelector("#completePrepModuleBtn");
+  if (completePrepModuleButton) {
+    completePrepModuleButton.addEventListener("click", () => {
+      const maya = appState.persona.maya;
+      maya.prepModulesCompleted = Math.min(maya.prepModulesTotal, maya.prepModulesCompleted + 1);
+      maya.travelReadinessScore = calculateMayaReadinessScore();
+      recordEvent("maya_prep_module_completed", `${maya.prepModulesCompleted}/${maya.prepModulesTotal}`);
+      mount();
+    });
+  }
+
+  const runIntentEngineButton = root.querySelector("#runIntentEngineBtn");
+  if (runIntentEngineButton) {
+    runIntentEngineButton.addEventListener("click", () => {
+      runIntentEngine("manual dashboard trigger");
+      mount();
+    });
+  }
+
+  root.querySelectorAll("[data-share-badge]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const badgeId = button.dataset.shareBadge;
+      const badge = appState.persona.leo.badges.find((entry) => entry.id === badgeId);
+      if (!badge || badge.shared) return;
+      badge.shared = true;
+      appState.persona.leo.networkAccess = "Unlocked";
+      appState.persona.leo.creditTransferStatus = "Completed";
+      appState.community.mode = "alumni";
+      if (!appState.community.channels.includes("Global Professional Network")) {
+        appState.community.channels = ["Global Professional Network", ...appState.community.channels];
+      }
+      addWorkflowEvent("badge-share-linkedin", "completed");
+      recordEvent("badge_shared_linkedin", badge.title);
+      mount();
+    });
+  });
+
+  root.querySelectorAll("[data-network-action]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const action = button.dataset.networkAction;
+      if (action === "student-mentor") {
+        appState.persona.leo.mentorRole = "Student Mentor";
+      } else if (action === "social-parent") {
+        appState.persona.leo.mentorRole = "Social Parent";
+      } else {
+        return;
+      }
+
+      appState.community.mode = "alumni";
+      appState.community.feed = [
+        {
+          id: `fd-${Date.now()}`,
+          type: "milestone",
+          text: `Leo is now active as ${appState.persona.leo.mentorRole}.`,
+          time: "just now",
+        },
+        ...appState.community.feed,
+      ];
+      addWorkflowEvent("alumni-mentor-onboarding", "completed");
+      recordEvent("alumni_role_selected", appState.persona.leo.mentorRole);
+      mount();
+    });
+  });
+
+  root.querySelectorAll("[data-application-toggle]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const itemId = button.dataset.applicationToggle;
+      if (!itemId) return;
+      const item = appState.application.checklist.find((entry) => entry.id === itemId);
+      if (!item) return;
+      item.completed = !item.completed;
+      appState.application.history.push(
+        `${item.label}: ${item.completed ? "completed" : "re-opened"} by ${appState.role}.`,
+      );
+      recordEvent("application_checklist_toggle", item.id);
+      addWorkflowEvent("checklist-sync", "completed");
+      mount();
+    });
+  });
+
+  const submitApplicationButton = root.querySelector("#submitApplicationBtn");
+  if (submitApplicationButton) {
+    submitApplicationButton.addEventListener("click", () => {
+      const requiredIncomplete = appState.application.checklist.some(
+        (item) => item.required && !item.completed,
+      );
+      if (requiredIncomplete) {
+        appState.aiBot.messages.push({
+          sender: "bot",
+          text: "Complete all required checklist items before submitting.",
+        });
+        addWorkflowEvent("doc-reminder", "queued");
+        mount();
+        return;
+      }
+
+      if (appState.match.selectedIndex === null) {
+        appState.aiBot.messages.push({
+          sender: "bot",
+          text: "Choose a program in AI Match before submitting your application.",
+        });
+        mount();
+        return;
+      }
+
+      if (appState.wallet.paymentStatus !== "Completed") {
+        appState.aiBot.messages.push({
+          sender: "bot",
+          text: "Complete payment and parent approval before submitting your application.",
+        });
+        mount();
+        return;
+      }
+
+      appState.application.status = "Submitted";
+      appState.application.timeline = appState.application.timeline.map((entry) =>
+        entry.id === "docs-review"
+          ? { ...entry, at: new Date().toLocaleDateString(), status: "in_progress" }
+          : entry,
+      );
+      appState.application.history.push("Application submitted successfully.");
+      recordEvent("application_submitted", "Student submitted full application");
+      addWorkflowEvent("application-submit", "completed");
+      mount();
+    });
+  }
+
+  const advanceApplicationButton = root.querySelector("#advanceApplicationBtn");
+  if (advanceApplicationButton) {
+    advanceApplicationButton.addEventListener("click", () => {
+      if (appState.application.status === "Submitted") {
+        appState.application.status = "In Review";
+        appState.application.history.push("Application moved to In Review.");
+        addWorkflowEvent("advisor-review", "started");
+      } else if (appState.application.status === "In Review") {
+        appState.application.status = "Accepted";
+        appState.application.timeline = appState.application.timeline.map((entry) =>
+          entry.id === "decision"
+            ? { ...entry, at: new Date().toLocaleDateString(), status: "accepted" }
+            : entry,
+        );
+        appState.application.history.push("Application accepted. Pre-departure workflow started.");
+        appState.travel.itineraryStatus = "Confirmed";
+        addWorkflowEvent("admission-decision", "completed");
+        recordEvent("application_accepted", "Application accepted");
+      }
       mount();
     });
   }
@@ -851,7 +1090,7 @@ function mount() {
       const targetIndex = appState.match.results.findIndex((program) => program.id === programId);
       if (targetIndex === -1) return;
       appState.match.selectedIndex = targetIndex;
-      appState.stageIndex = Math.max(appState.stageIndex, 2);
+      recordEvent("program_selected", programId);
       mount();
     });
   });
@@ -939,12 +1178,12 @@ function mount() {
   if (cohortButton) {
     cohortButton.addEventListener("click", () => {
       appState.community.joinedCohort = true;
-      appState.stageIndex = Math.max(appState.stageIndex, 4);
+      recordEvent("cohort_joined", appState.community.cohort.name);
       appState.community.feed = [
         {
           id: `fd-${Date.now()}`,
           type: "member",
-          text: "John Doe joined the Barcelona Cohort.",
+          text: `${getActiveStudentName()} joined the Barcelona Cohort.`,
           time: "just now",
         },
         ...appState.community.feed,
@@ -965,7 +1204,7 @@ function mount() {
         {
           id: `fd-${Date.now()}`,
           type: "post",
-          text: `John: ${text}`,
+          text: `${getActiveStudentName()} (${appState.community.privacy}): ${text}`,
           time: "just now",
         },
         ...appState.community.feed,
@@ -988,6 +1227,59 @@ function mount() {
         },
         ...appState.community.feed,
       ];
+      recordEvent("parent_community_joined", "Parent joined community");
+      mount();
+    });
+  }
+
+  root.querySelectorAll("[data-community-mode]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const mode = button.dataset.communityMode;
+      if (!mode) return;
+      appState.community.mode = mode;
+      if (mode === "alumni") {
+        appState.community.feed = [
+          {
+            id: `fd-${Date.now()}`,
+            type: "milestone",
+            text: "Welcome to Alumni mode. Referral and mentorship channels unlocked.",
+            time: "just now",
+          },
+          ...appState.community.feed,
+        ];
+      }
+      recordEvent("community_mode_changed", mode);
+      mount();
+    });
+  });
+
+  root.querySelectorAll("[data-community-privacy]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const privacy = button.dataset.communityPrivacy;
+      if (!privacy) return;
+      appState.community.privacy = privacy;
+      recordEvent("community_privacy_changed", privacy);
+      mount();
+    });
+  });
+
+  const sendTravelCheckinButton = root.querySelector("#sendTravelCheckinBtn");
+  if (sendTravelCheckinButton) {
+    sendTravelCheckinButton.addEventListener("click", () => {
+      const stamp = new Date().toLocaleString();
+      appState.travel.lastCheckInAt = stamp;
+      appState.travel.safetyLevel = "Checked in";
+      appState.community.feed = [
+        {
+          id: `fd-${Date.now()}`,
+          type: "milestone",
+          text: `Travel check-in sent (${appState.community.privacy} visibility).`,
+          time: "just now",
+        },
+        ...appState.community.feed,
+      ];
+      recordEvent("checkin_sent", stamp);
+      addWorkflowEvent("travel-checkin", "completed");
       mount();
     });
   }
@@ -1003,6 +1295,60 @@ function mount() {
     });
   }
 
+  const sendCheckinPromptButton = root.querySelector("#sendCheckinPromptBtn");
+  if (sendCheckinPromptButton) {
+    sendCheckinPromptButton.addEventListener("click", () => {
+      addWorkflowEvent("checkin-prompt", "queued");
+      appState.parentProfile.safety.lastUpdated = new Date().toLocaleString();
+      appState.aiBot.messages.push({
+        sender: "bot",
+        text: "Parent check-in prompt sent to student.",
+      });
+      mount();
+    });
+  }
+
+  root.querySelectorAll("[data-resolve-risk]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const id = button.dataset.resolveRisk;
+      const item = appState.ops.queue.find((entry) => entry.id === id);
+      if (!item) return;
+      item.status = "resolved";
+      addWorkflowEvent("risk-case", "resolved");
+      recordEvent("risk_case_resolved", id);
+      mount();
+    });
+  });
+
+  root.querySelectorAll("[data-escalate-risk]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const id = button.dataset.escalateRisk;
+      const item = appState.ops.queue.find((entry) => entry.id === id);
+      if (!item) return;
+      item.status = "escalated";
+      addWorkflowEvent("advisor-escalation", "queued");
+      recordEvent("risk_case_escalated", id);
+      mount();
+    });
+  });
+
+  root.querySelectorAll("[data-connect-ambassador]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const ambassadorId = button.dataset.connectAmbassador;
+      const ambassador = appState.parentProfile.parentAmbassadors.find(
+        (item) => item.id === ambassadorId,
+      );
+      if (!ambassador) return;
+      appState.aiBot.messages.push({
+        sender: "bot",
+        text: `Connection request sent to ${ambassador.name} (${ambassador.neighborhood}).`,
+      });
+      addWorkflowEvent("ambassador-connection", "queued");
+      recordEvent("parent_ambassador_connected", ambassador.name);
+      mount();
+    });
+  });
+
   const approveButton = root.querySelector("#approveBtn");
   if (approveButton) {
     approveButton.addEventListener("click", () => {
@@ -1013,7 +1359,12 @@ function mount() {
       appState.wallet.parentSupport.approved = true;
       appState.wallet.parentSupport.status = "Approved";
       appState.wallet.paymentStatus = "Completed";
-      appState.stageIndex = 4;
+      addWorkflowEvent("parent-approval-reminder", "completed");
+      recordEvent("parent_approved_payment", "Parent approved enrollment payment");
+      if (appState.application.status === "Submitted") {
+        appState.application.status = "In Review";
+        appState.application.history.push("Application moved to In Review after payment approval.");
+      }
       mount();
     });
   }

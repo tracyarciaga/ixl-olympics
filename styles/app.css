@@ -160,6 +160,39 @@ body {
   box-shadow: 0 8px 20px rgba(0, 58, 121, 0.06);
 }
 
+.admin-side-panel {
+  background: linear-gradient(180deg, #203346 0%, #1b2a3a 100%);
+}
+
+.admin-kpi-grid {
+  grid-template-columns: repeat(4, minmax(120px, 1fr));
+}
+
+.admin-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.admin-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.86rem;
+}
+
+.admin-table th,
+.admin-table td {
+  border: 1px solid var(--ciee-border);
+  padding: 0.55rem;
+  vertical-align: top;
+  text-align: left;
+}
+
+.admin-table th {
+  background: #f3f8fd;
+  font-weight: 700;
+  color: var(--ciee-navy-deep);
+}
+
 .top-utility {
   border: 1px solid var(--ciee-border);
   background: #fff;
@@ -686,6 +719,170 @@ button:disabled {
   margin: 0.2rem 0;
 }
 
+.parent-trust-grid {
+  display: grid;
+  gap: 0.85rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.trust-glass {
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  border-radius: 1rem;
+  padding: 0.95rem;
+  background: linear-gradient(
+    140deg,
+    rgba(255, 255, 255, 0.72) 0%,
+    rgba(232, 245, 255, 0.56) 45%,
+    rgba(214, 235, 255, 0.46) 100%
+  );
+  backdrop-filter: blur(8px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.6),
+    0 10px 24px rgba(0, 58, 121, 0.12);
+}
+
+.safety-map {
+  border: 1px solid #bfd6ec;
+  border-radius: 0.8rem;
+  height: 130px;
+  margin-bottom: 0.65rem;
+  background:
+    radial-gradient(circle at 65% 38%, rgba(34, 211, 238, 0.25), rgba(34, 211, 238, 0) 30%),
+    linear-gradient(160deg, #f4f9ff 0%, #ebf5ff 100%);
+  display: grid;
+  place-items: center;
+  position: relative;
+}
+
+.map-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #22d3ee;
+  box-shadow: 0 0 0 8px rgba(34, 211, 238, 0.2);
+}
+
+.roi-bars {
+  display: grid;
+  gap: 0.55rem;
+}
+
+.roi-bar-row {
+  display: grid;
+  grid-template-columns: 110px 1fr 44px;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.roi-bar {
+  height: 0.7rem;
+  border-radius: 999px;
+  background: #dce9f6;
+  overflow: hidden;
+}
+
+.roi-bar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #0f5cae, #22d3ee);
+}
+
+.persona-bento-grid {
+  display: grid;
+  gap: 0.85rem;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+
+.bento-card {
+  border: 1px solid var(--ciee-border);
+  border-radius: 1rem;
+  background: #fff;
+  box-shadow: 0 10px 22px rgba(0, 58, 121, 0.08);
+  padding: 1rem;
+}
+
+.future-self-card {
+  grid-column: span 2;
+}
+
+.future-self-card .progress .progress-bar {
+  background: linear-gradient(90deg, #22d3ee, #38bdf8);
+}
+
+.neon-match-card {
+  grid-column: span 2;
+  color: #dffbff;
+  background:
+    radial-gradient(circle at 20% 25%, rgba(34, 211, 238, 0.32), rgba(0, 0, 0, 0) 45%),
+    linear-gradient(145deg, #031522 0%, #0a2234 55%, #0d2d43 100%);
+  border-color: rgba(34, 211, 238, 0.7);
+  transform-style: preserve-3d;
+  box-shadow:
+    0 0 0 1px rgba(34, 211, 238, 0.35),
+    0 16px 28px rgba(0, 0, 0, 0.28),
+    0 0 26px rgba(34, 211, 238, 0.34);
+  animation: neon-pulse 1.8s ease-in-out infinite;
+}
+
+.neon-match-card h3 {
+  color: #e8fcff;
+}
+
+.diary-feed-card {
+  grid-column: span 2;
+}
+
+.diary-scroll {
+  max-height: 260px;
+  overflow-y: auto;
+  display: grid;
+  gap: 0.62rem;
+  scroll-snap-type: y mandatory;
+  padding-right: 0.2rem;
+}
+
+.diary-item {
+  border: 1px solid #c5dcf3;
+  border-radius: 0.8rem;
+  padding: 0.75rem;
+  background: linear-gradient(180deg, #f5faff, #ffffff);
+  scroll-snap-align: start;
+}
+
+.leo-grid .career-vault-card {
+  grid-column: span 3;
+}
+
+.leo-grid .network-card {
+  grid-column: span 2;
+}
+
+.leo-grid .alumni-loop-card {
+  grid-column: span 1;
+}
+
+@keyframes neon-pulse {
+  0% {
+    box-shadow:
+      0 0 0 1px rgba(34, 211, 238, 0.35),
+      0 12px 20px rgba(0, 0, 0, 0.24),
+      0 0 18px rgba(34, 211, 238, 0.25);
+  }
+  50% {
+    box-shadow:
+      0 0 0 1px rgba(34, 211, 238, 0.58),
+      0 20px 30px rgba(0, 0, 0, 0.3),
+      0 0 34px rgba(34, 211, 238, 0.5);
+  }
+  100% {
+    box-shadow:
+      0 0 0 1px rgba(34, 211, 238, 0.35),
+      0 12px 20px rgba(0, 0, 0, 0.24),
+      0 0 18px rgba(34, 211, 238, 0.25);
+  }
+}
+
 .planner-plan {
   display: grid;
   gap: 0.65rem;
@@ -802,7 +999,9 @@ button:focus-visible {
   .form-grid,
   .planner-summary,
   .dashboard-grid,
-  .priority-grid {
+  .priority-grid,
+  .parent-trust-grid,
+  .persona-bento-grid {
     grid-template-columns: 1fr;
   }
 

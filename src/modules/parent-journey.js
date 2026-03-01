@@ -36,9 +36,14 @@ export function renderParentJourneyModule(state) {
         }
       </div>
       <div class="kpi">
-        <div><span class="small">Application Stage</span><strong>${state.workflow.docs}</strong></div>
+        <div><span class="small">Application Stage</span><strong>${state.application.status}</strong></div>
         <div><span class="small">Payment Status</span><strong>${state.wallet.paymentStatus}</strong></div>
         <div><span class="small">Next Support Action</span><strong>${state.workflow.nudge}</strong></div>
+      </div>
+      <div class="kpi mt-2">
+        <div><span class="small">Itinerary</span><strong>${state.travel.itineraryStatus}</strong></div>
+        <div><span class="small">Last Check-In</span><strong>${state.travel.lastCheckInAt || "Not started"}</strong></div>
+        <div><span class="small">Safety Level</span><strong>${state.travel.safetyLevel}</strong></div>
       </div>
     </section>
   `;
